@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { analyticsApi } from '../api/analytics';
+import { useAuth } from '../auth/AuthContext';
 import AmountRow from '../components/AmountRow';
 import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
@@ -43,6 +44,7 @@ function MenuIcon({ color }: { color: string }) {
 
 export default function HomeScreen() {
   const navigation = useNavigation<RootStackScreenProps<'Tabs'>['navigation']>();
+  const { isOwner } = useAuth();
   const { data: stats, loading, refetch } = useApi(() => analyticsApi.home(), []);
 
   const onRefresh = useCallback(() => { refetch(); }, [refetch]);
@@ -205,14 +207,17 @@ export default function HomeScreen() {
           <Text style={styles.fabSign}>+</Text>
           <Text style={styles.fabLabel}>Para Gir</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: Colors.danger }]}
-          onPress={() => navigation.navigate('MinusModal')}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.fabSign}>−</Text>
-          <Text style={styles.fabLabel}>Para Çık</Text>
-        </TouchableOpacity>
+        {/* Expenses are owner-only on the API. */}
+        {isOwner && (
+          <TouchableOpacity
+            style={[styles.fab, { backgroundColor: Colors.danger }]}
+            onPress={() => navigation.navigate('MinusModal')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.fabSign}>−</Text>
+            <Text style={styles.fabLabel}>Para Çık</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
   );

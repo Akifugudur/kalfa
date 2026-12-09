@@ -8,6 +8,7 @@ import HomeScreen from '../screens/HomeScreen';
 import InventoryScreen from '../screens/InventoryScreen';
 import PaymentsScreen from '../screens/PaymentsScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
+import { useAuth } from '../auth/AuthContext';
 import type { TabParamList } from './types';
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -69,6 +70,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 export default function TabNavigator() {
+  const { isOwner } = useAuth();
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomTabBar {...props} />}
@@ -77,7 +79,8 @@ export default function TabNavigator() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Inventory" component={InventoryScreen} />
       <Tab.Screen name="Payments" component={PaymentsScreen} />
-      <Tab.Screen name="Analytics" component={AnalyticsScreen} />
+      {/* The analytics dashboard is owner-only on the API. */}
+      {isOwner && <Tab.Screen name="Analytics" component={AnalyticsScreen} />}
     </Tab.Navigator>
   );
 }

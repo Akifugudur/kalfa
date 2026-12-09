@@ -5,15 +5,29 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { shopApi } from '../api/shop';
+import { useAuth } from '../auth/AuthContext';
 import Card from '../components/Card';
+import UsersSection, { ROLE_LABELS } from '../components/UsersSection';
 import SectionLabel from '../components/SectionLabel';
 import { useApi } from '../hooks/useApi';
 import { Colors, FontSize, Radius, Spacing } from '../theme/colors';
 import type { RootStackScreenProps } from '../navigation/types';
 
 export default function SettingsScreen({ navigation }: RootStackScreenProps<'Settings'>) {
+  const { user, isOwner, logout } = useAuth();
   const { data: profile, loading, refetch } = useApi(() => shopApi.get(), []);
-  const { data: employees, refetch: refetchEmp } = useApi(() => shopApi.listEmployees(), []);
+  // Employees are owner-only on the API.
+  const { data: employees, refetch: refetchEmp } = useApi(
+    () => (isOwner ? shopApi.listEmployees() : Promise.resolve([])),
+    [isOwner]
+  );
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    // The navigator switches to the login screen once the session is gone.
+    await logout();
+  };
 
   const [editing, setEditing] = useState(false);
   const [shopName, setShopName] = useState('');
@@ -82,6 +96,25 @@ export default function SettingsScreen({ navigation }: RootStackScreenProps<'Set
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {/* Hesap */}
+        <SectionLabel label="Hesap" />
+        <Card>
+          <View style={styles.empRow}>
+            <View style={styles.empAvatar}>
+              <Text style={styles.empAvatarText}>{(user?.full_name[0] ?? '?').toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.empName}>{user?.full_name ?? '—'}</Text>
+              <Text style={styles.empRole}>
+                @{user?.username} · {user ? ROLE_LABELS[user.role] : ''}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} disabled={loggingOut}>
+            <Text style={styles.logoutText}>{loggingOut ? 'Çıkış yapılıyor…' : 'Çıkış yap'}</Text>
+          </TouchableOpacity>
+        </Card>
+
         {/* Dükkan Bilgileri */}
         <SectionLabel label="Dükkan Bilgileri" />
         <Card>
@@ -113,64 +146,72 @@ export default function SettingsScreen({ navigation }: RootStackScreenProps<'Set
               <InfoRow label="Dükkan" value={profile?.shop_name ?? '—'} />
               <InfoRow label="Esnaf" value={profile?.owner_name ?? '—'} />
               <InfoRow label="Şehir" value={profile?.city ?? '—'} />
-              <TouchableOpacity style={styles.editBtn} onPress={startEdit}>
-                <Text style={styles.editBtnText}>Düzenle</Text>
-              </TouchableOpacity>
+              {isOwner && (
+                <TouchableOpacity style={styles.editBtn} onPress={startEdit}>
+                  <Text style={styles.editBtnText}>Düzenle</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </Card>
 
-        {/* Çalışanlar */}
-        <SectionLabel
-          label="Çalışanlar"
-          actionLabel="+ Ekle"
-          onAction={() => setShowEmpForm((v) => !v)}
-        />
+        {/* Çalışanlar ve kullanıcılar: yalnızca dükkan sahibi */}
+        {isOwner && (
+          <>
+            <SectionLabel
+              label="Çalışanlar"
+              actionLabel="+ Ekle"
+              onAction={() => setShowEmpForm((v) => !v)}
+            />
 
-        {showEmpForm && (
-          <Card style={styles.empForm}>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>AD SOYAD</Text>
-              <TextInput style={styles.input} value={empName} onChangeText={setEmpName} placeholder="ör. Ahmet Yılmaz" placeholderTextColor={Colors.textTertiary} />
-            </View>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>UNVAN</Text>
-              <TextInput style={styles.input} value={empRole} onChangeText={setEmpRole} placeholder="Çırak" placeholderTextColor={Colors.textTertiary} />
-            </View>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>MAAŞ (₺)</Text>
-              <TextInput style={styles.input} value={empSalary} onChangeText={setEmpSalary} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={Colors.textTertiary} />
-            </View>
-            <TouchableOpacity style={styles.saveBtn} onPress={handleAddEmployee}>
-              <Text style={styles.saveBtnText}>Çalışan Ekle</Text>
-            </TouchableOpacity>
-          </Card>
-        )}
+            {showEmpForm && (
+              <Card style={styles.empForm}>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>AD SOYAD</Text>
+                  <TextInput style={styles.input} value={empName} onChangeText={setEmpName} placeholder="ör. Ahmet Yılmaz" placeholderTextColor={Colors.textTertiary} />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>UNVAN</Text>
+                  <TextInput style={styles.input} value={empRole} onChangeText={setEmpRole} placeholder="Çırak" placeholderTextColor={Colors.textTertiary} />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>MAAŞ (₺)</Text>
+                  <TextInput style={styles.input} value={empSalary} onChangeText={setEmpSalary} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={Colors.textTertiary} />
+                </View>
+                <TouchableOpacity style={styles.saveBtn} onPress={handleAddEmployee}>
+                  <Text style={styles.saveBtnText}>Çalışan Ekle</Text>
+                </TouchableOpacity>
+              </Card>
+            )}
 
-        {(employees ?? []).length === 0 ? (
-          <Card>
-            <Text style={styles.emptyText}>Henüz çalışan eklenmedi</Text>
-          </Card>
-        ) : (
-          <Card>
-            {(employees ?? []).map((emp, i) => (
-              <View
-                key={emp.id}
-                style={[styles.empRow, i < (employees ?? []).length - 1 && styles.empBorder]}
-              >
-                <View style={styles.empAvatar}>
-                  <Text style={styles.empAvatarText}>{emp.name[0].toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.empName}>{emp.name}</Text>
-                  <Text style={styles.empRole}>{emp.role}</Text>
-                </View>
-                {emp.salary > 0 && (
-                  <Text style={styles.empSalary}>{emp.salary.toLocaleString('tr-TR')} ₺</Text>
-                )}
-              </View>
-            ))}
-          </Card>
+            {(employees ?? []).length === 0 ? (
+              <Card>
+                <Text style={styles.emptyText}>Henüz çalışan eklenmedi</Text>
+              </Card>
+            ) : (
+              <Card>
+                {(employees ?? []).map((emp, i) => (
+                  <View
+                    key={emp.id}
+                    style={[styles.empRow, i < (employees ?? []).length - 1 && styles.empBorder]}
+                  >
+                    <View style={styles.empAvatar}>
+                      <Text style={styles.empAvatarText}>{emp.name[0].toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.empName}>{emp.name}</Text>
+                      <Text style={styles.empRole}>{emp.role}</Text>
+                    </View>
+                    {emp.salary > 0 && (
+                      <Text style={styles.empSalary}>{emp.salary.toLocaleString('tr-TR')} ₺</Text>
+                    )}
+                  </View>
+                ))}
+              </Card>
+            )}
+
+            {user && <UsersSection currentUserId={user.id} onOwnPasswordChanged={logout} />}
+          </>
         )}
 
         <View style={{ height: Spacing.xxxl }} />
@@ -238,5 +279,11 @@ const styles = StyleSheet.create({
   empName: { fontSize: FontSize.md, fontWeight: '600', color: Colors.textPrimary },
   empRole: { fontSize: FontSize.xs, color: Colors.textTertiary },
   empSalary: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.primary },
+  logoutBtn: {
+    marginTop: Spacing.md, height: 44, borderRadius: Radius.md,
+    borderWidth: 0.5, borderColor: Colors.dangerMid,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  logoutText: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.dangerMid },
   emptyText: { fontSize: FontSize.sm, color: Colors.textTertiary, textAlign: 'center', paddingVertical: Spacing.md },
 });
