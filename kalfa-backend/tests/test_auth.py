@@ -136,6 +136,20 @@ async def test_login_is_throttled_after_five_failures(anon_client):
     assert (await login(anon_client, "ali")).status_code == 200
 
 
+async def test_concurrent_failures_cannot_bypass_the_throttle(anon_client):
+    login_throttle.clock = FakeClock()
+    await create_user("ali", role="staff")
+
+    results = await asyncio.gather(
+        *[login(anon_client, "ali", "yanlis-sifre") for _ in range(10)]
+    )
+
+    codes = [r.status_code for r in results]
+    assert codes.count(401) == 5
+    assert codes.count(429) == 5
+    assert (await login(anon_client, "ali")).status_code == 429
+
+
 async def test_successful_login_resets_the_failure_count(anon_client):
     login_throttle.clock = FakeClock()
     await create_user("ali", role="staff")

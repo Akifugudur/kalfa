@@ -36,11 +36,14 @@ class LoginThrottle:
             return None
         return failures
 
-    def is_blocked(self, key: str) -> bool:
-        failures = self._recent(key, self.clock())
-        return failures is not None and len(failures) >= self.max_failures
+    def try_acquire(self, key: str) -> bool:
+        """Count a login attempt up front; False when the key is blocked.
 
-    def record_failure(self, key: str) -> None:
+        Check and record happen without an await in between, so concurrent
+        requests cannot all slip past the limit while earlier ones are still
+        verifying the password. A successful login calls reset(); a failed
+        one simply leaves its attempt counted.
+        """
         now = self.clock()
         if len(self._failures) >= _PURGE_THRESHOLD:
             for stale in list(self._failures):
@@ -48,7 +51,10 @@ class LoginThrottle:
         failures = self._recent(key, now)
         if failures is None:
             failures = self._failures[key] = deque()
+        elif len(failures) >= self.max_failures:
+            return False
         failures.append(now)
+        return True
 
     def reset(self, key: str) -> None:
         self._failures.pop(key, None)

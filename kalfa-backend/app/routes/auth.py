@@ -62,13 +62,13 @@ async def setup(data: SetupRequest, db: AsyncSession = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
     username = normalize_username(data.username)
-    if login_throttle.is_blocked(username):
+    # Reserve the attempt before any await (see LoginThrottle.try_acquire).
+    if not login_throttle.try_acquire(username):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=TOO_MANY_ATTEMPTS
         )
     user = await auth_service.authenticate(db, username, data.password)
     if user is None:
-        login_throttle.record_failure(username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS
         )
