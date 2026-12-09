@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { shopApi } from '../api/shop';
+import { useAuth } from '../auth/AuthContext';
 import { Colors, FontSize, Radius, Spacing } from '../theme/colors';
 import type { RootStackScreenProps } from '../navigation/types';
 
@@ -15,12 +16,13 @@ const STEPS = [
 ];
 
 export default function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboarding'>) {
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 
   // Step 1
   const [shopName, setShopName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  const [ownerName, setOwnerName] = useState(user?.full_name ?? '');
   const [city, setCity] = useState('');
 
   // Step 2

@@ -4,6 +4,8 @@ import type { StackScreenProps } from '@react-navigation/stack';
 
 // Root stack — modal ekranlar buradan açılır
 export type RootStackParamList = {
+  Setup: undefined;
+  Login: undefined;
   Onboarding: undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Settings: undefined;
