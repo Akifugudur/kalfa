@@ -1,4 +1,5 @@
 # Kalfa
+[![CI](https://github.com/Akifugudur/kalfa/actions/workflows/ci.yml/badge.svg)](https://github.com/Akifugudur/kalfa/actions/workflows/ci.yml)
 
 Inventory, sales and cash-book app for small workshops and spare-parts shops. The shop owner records sales (cash or on credit), expenses and debts from the phone and sees the month's profit at a glance.
 
