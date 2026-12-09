@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.schemas.analytics import AnalyticsDashboard, HomeStats
 from app.services import analytics_service
 
@@ -16,7 +17,7 @@ async def home_stats(db: AsyncSession = Depends(get_db)):
     return await analytics_service.get_home_stats(db)
 
 
-@router.get("/dashboard", response_model=AnalyticsDashboard)
+@router.get("/dashboard", response_model=AnalyticsDashboard, dependencies=OWNER_ONLY)
 async def dashboard(
     year: int | None = Query(None),
     month: int | None = Query(None),

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.models.payment_reminder import PaymentReminder
 from app.schemas.debt import ReminderCreate, ReminderResponse, ReminderUpdate
 
@@ -22,7 +23,7 @@ async def list_reminders(
     return list(result.scalars().all())
 
 
-@router.post("/", response_model=ReminderResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=ReminderResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 async def create_reminder(data: ReminderCreate, db: AsyncSession = Depends(get_db)):
     reminder = PaymentReminder(**data.model_dump())
     db.add(reminder)
@@ -31,7 +32,7 @@ async def create_reminder(data: ReminderCreate, db: AsyncSession = Depends(get_d
     return reminder
 
 
-@router.patch("/{reminder_id}", response_model=ReminderResponse)
+@router.patch("/{reminder_id}", response_model=ReminderResponse, dependencies=OWNER_ONLY)
 async def update_reminder(
     reminder_id: uuid.UUID, data: ReminderUpdate, db: AsyncSession = Depends(get_db)
 ):
@@ -48,7 +49,7 @@ async def update_reminder(
     return reminder
 
 
-@router.delete("/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=OWNER_ONLY)
 async def delete_reminder(
     reminder_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 ):

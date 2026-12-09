@@ -1,0 +1,60 @@
+"""Failed-login throttling.
+
+The store lives in process memory: every worker process counts on its own and
+the counters reset on restart. That is enough for a single-shop deployment with
+one API process; use a shared store (e.g. Redis) before running several workers.
+"""
+import time
+from collections import deque
+from collections.abc import Callable
+
+MAX_FAILURES = 5
+WINDOW_SECONDS = 15 * 60
+_PURGE_THRESHOLD = 10_000
+
+
+class LoginThrottle:
+    def __init__(
+        self,
+        max_failures: int = MAX_FAILURES,
+        window_seconds: float = WINDOW_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.max_failures = max_failures
+        self.window_seconds = window_seconds
+        self.clock = clock
+        self._failures: dict[str, deque[float]] = {}
+
+    def _recent(self, key: str, now: float) -> deque[float] | None:
+        failures = self._failures.get(key)
+        if failures is None:
+            return None
+        while failures and failures[0] <= now - self.window_seconds:
+            failures.popleft()
+        if not failures:
+            del self._failures[key]
+            return None
+        return failures
+
+    def is_blocked(self, key: str) -> bool:
+        failures = self._recent(key, self.clock())
+        return failures is not None and len(failures) >= self.max_failures
+
+    def record_failure(self, key: str) -> None:
+        now = self.clock()
+        if len(self._failures) >= _PURGE_THRESHOLD:
+            for stale in list(self._failures):
+                self._recent(stale, now)
+        failures = self._recent(key, now)
+        if failures is None:
+            failures = self._failures[key] = deque()
+        failures.append(now)
+
+    def reset(self, key: str) -> None:
+        self._failures.pop(key, None)
+
+    def clear(self) -> None:
+        self._failures.clear()
+
+
+login_throttle = LoginThrottle()

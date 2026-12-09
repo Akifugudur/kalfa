@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.schemas.product import (
     ProductAddStock,
     ProductCreate,
@@ -45,7 +46,7 @@ async def get_product(product_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     return product
 
 
-@router.patch("/{product_id}", response_model=ProductResponse)
+@router.patch("/{product_id}", response_model=ProductResponse, dependencies=OWNER_ONLY)
 async def update_product(
     product_id: uuid.UUID, data: ProductUpdate, db: AsyncSession = Depends(get_db)
 ):
@@ -55,7 +56,7 @@ async def update_product(
     return await product_service.update_product(db, product, data)
 
 
-@router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=OWNER_ONLY)
 async def delete_product(product_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     product = await product_service.get_product(db, product_id)
     if not product:

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import today_local
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.models.employee import Employee
 from app.models.payment_reminder import PaymentReminder
 from app.models.shop_profile import ShopProfile
@@ -31,7 +32,7 @@ async def get_shop(db: AsyncSession = Depends(get_db)):
     return await _get_profile(db)
 
 
-@router.post("/", response_model=ShopProfileResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=ShopProfileResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 async def create_shop(data: ShopProfileCreate, db: AsyncSession = Depends(get_db)):
     existing = await _get_profile(db)
     if existing:
@@ -43,7 +44,7 @@ async def create_shop(data: ShopProfileCreate, db: AsyncSession = Depends(get_db
     return profile
 
 
-@router.patch("/", response_model=ShopProfileResponse)
+@router.patch("/", response_model=ShopProfileResponse, dependencies=OWNER_ONLY)
 async def update_shop(data: ShopProfileUpdate, db: AsyncSession = Depends(get_db)):
     profile = await _get_profile(db)
     if not profile:
@@ -56,7 +57,7 @@ async def update_shop(data: ShopProfileUpdate, db: AsyncSession = Depends(get_db
     return profile
 
 
-@router.post("/onboarding", response_model=ShopProfileResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/onboarding", response_model=ShopProfileResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 async def complete_onboarding(data: OnboardingData, db: AsyncSession = Depends(get_db)):
     """
     İlk kurulum akışı — tek istekte:
@@ -119,7 +120,7 @@ async def complete_onboarding(data: OnboardingData, db: AsyncSession = Depends(g
 
 # --- Çalışanlar ---
 
-@router.get("/employees", response_model=list[EmployeeResponse])
+@router.get("/employees", response_model=list[EmployeeResponse], dependencies=OWNER_ONLY)
 async def list_employees(db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Employee).where(Employee.is_active == True).order_by(Employee.name)  # noqa: E712
@@ -127,7 +128,7 @@ async def list_employees(db: AsyncSession = Depends(get_db)):
     return list(result.scalars().all())
 
 
-@router.post("/employees", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/employees", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 async def create_employee(data: EmployeeCreate, db: AsyncSession = Depends(get_db)):
     emp = Employee(**data.model_dump())
     db.add(emp)

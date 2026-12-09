@@ -6,6 +6,7 @@ from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.models.transaction import Transaction, TransactionType
 from app.schemas.transaction import (
     CollectionCreate,
@@ -54,7 +55,7 @@ async def create_collection(data: CollectionCreate, db: AsyncSession = Depends(g
     return await sale_service.process_collection(db, data)
 
 
-@router.post("/expense", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/expense", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 async def create_expense(data: ExpenseCreate, db: AsyncSession = Depends(get_db)):
     """Gider kaydı."""
     return await sale_service.process_expense(db, data)

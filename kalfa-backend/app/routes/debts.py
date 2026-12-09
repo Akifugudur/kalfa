@@ -6,6 +6,7 @@ from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.deps import OWNER_ONLY
 from app.models.debt import Debt, DebtDirection
 from app.models.transaction import Transaction
 from app.services.sale_service import apply_payment_to_debt, build_collection
@@ -51,7 +52,7 @@ async def get_debt(debt_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     return debt
 
 
-@router.patch("/{debt_id}", response_model=DebtResponse)
+@router.patch("/{debt_id}", response_model=DebtResponse, dependencies=OWNER_ONLY)
 async def update_debt(
     debt_id: uuid.UUID, data: DebtUpdate, db: AsyncSession = Depends(get_db)
 ):
@@ -105,7 +106,7 @@ async def partial_payment(
     return debt
 
 
-@router.delete("/{debt_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{debt_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=OWNER_ONLY)
 async def delete_debt(debt_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Debt).where(Debt.id == debt_id))
     debt = result.scalar_one_or_none()
