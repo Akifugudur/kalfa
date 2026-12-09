@@ -70,11 +70,11 @@ before starting the API (`python -m app.migrate`); run the same command yourself
 developing without Docker. After changing a model, create a migration with
 `alembic revision --autogenerate -m "describe the change"`, review it, and commit it.
 
-Optional demo data:
+Optional demo data (the script logs in, so create the first user in the app first):
 
 ```bash
 pip install requests
-python seed_products.py path/to/products.csv
+python seed_products.py path/to/products.csv --username USER --password PASS
 ```
 
 ### Mobile app
