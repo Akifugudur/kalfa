@@ -201,3 +201,49 @@ export interface AnalyticsDashboard {
     unit: string;
   }>;
 }
+
+// --- Oturum / Kullanıcılar ---
+export type UserRole = 'owner' | 'staff';
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  full_name: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: 'bearer';
+  expires_in: number;
+  user: AuthUser;
+}
+
+export interface AuthStatus {
+  setup_required: boolean;
+}
+
+export interface LoginPayload {
+  username: string;
+  password: string;
+}
+
+export interface SetupPayload {
+  username: string;
+  full_name: string;
+  password: string;
+}
+
+export interface CreateUserPayload extends SetupPayload {
+  role: UserRole;
+}
+
+export interface UpdateUserPayload {
+  full_name?: string;
+  role?: UserRole;
+  is_active?: boolean;
+  password?: string;
+}
