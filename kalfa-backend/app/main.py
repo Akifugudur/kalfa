@@ -1,23 +1,13 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.db import create_tables
 from app.routes import analytics, debts, products, reminders, shop, transactions
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    await create_tables()
-    yield
 
 
 app = FastAPI(
     title="Kalfa API",
     description="Esnaf için basit iş yönetimi uygulaması",
     version="1.0.0",
-    lifespan=lifespan,
 )
 
 app.add_middleware(

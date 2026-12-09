@@ -65,6 +65,11 @@ docker compose up --build
 The API runs on `http://localhost:8000`; interactive docs are at `http://localhost:8000/docs`.
 If port 5432 is already taken on your machine, set `DB_PORT` in `.env`.
 
+The database schema is managed with Alembic. The container applies pending migrations
+before starting the API (`python -m app.migrate`); run the same command yourself when
+developing without Docker. After changing a model, create a migration with
+`alembic revision --autogenerate -m "describe the change"`, review it, and commit it.
+
 Optional demo data:
 
 ```bash
@@ -109,9 +114,11 @@ kalfa/
 │   ├── app/
 │   │   ├── main.py            FastAPI app and routers
 │   │   ├── models/            SQLAlchemy models
+│   │   ├── migrate.py         applies Alembic migrations (python -m app.migrate)
 │   │   ├── schemas/           Pydantic request/response models
 │   │   ├── routes/            products, transactions, debts, reminders, analytics, shop
 │   │   └── services/          sale, product and analytics logic
+│   ├── migrations/            Alembic revisions
 │   ├── tests/                 pytest suite
 │   └── docker-compose.yml
 ├── kalfa-mobile/

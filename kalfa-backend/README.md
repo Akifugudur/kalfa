@@ -16,6 +16,7 @@ Without Docker (PostgreSQL connection in `.env`):
 
 ```bash
 pip install -r requirements.txt
+python -m app.migrate
 uvicorn app.main:app --reload
 ```
 
