@@ -9,7 +9,7 @@ from app.config import InsecureSettingsError, Settings, check_settings, settings
 from app.db import AsyncSessionLocal
 from app.models.user import RefreshToken
 from app.security import ALGORITHM, create_access_token
-from app.services.login_throttle import WINDOW_SECONDS, login_throttle
+from app.services.login_throttle import WINDOW_SECONDS, LoginThrottle, login_throttle
 from tests.conftest import PASSWORD, auth_headers, create_user
 
 BAD_LOGIN = "Kullanıcı adı veya şifre hatalı"
@@ -199,6 +199,31 @@ async def test_successful_login_resets_the_failure_count(anon_client):
         await login(anon_client, "ali", "yanlis-sifre")
 
     assert (await login(anon_client, "ali")).status_code == 200
+
+
+def test_throttle_store_is_capped_and_evicts_the_oldest_username():
+    clock = FakeClock()
+    throttle = LoginThrottle(max_failures=2, clock=clock, max_keys=3)
+    for name in ("a", "b", "c"):
+        assert throttle.try_acquire(name)
+        assert throttle.try_acquire(name)
+        assert not throttle.try_acquire(name)
+        clock.now += 1
+
+    assert throttle.try_acquire("d")  # store full: "a" is evicted
+    assert len(throttle._failures) == 3
+    assert list(throttle._failures) == ["b", "c", "d"]
+    assert not throttle.try_acquire("b")  # still blocked
+
+
+def test_throttle_drops_expired_usernames_without_a_full_scan():
+    clock = FakeClock()
+    throttle = LoginThrottle(clock=clock)
+    for name in ("a", "b"):
+        throttle.try_acquire(name)
+    clock.now += WINDOW_SECONDS + 1
+    throttle.try_acquire("c")
+    assert list(throttle._failures) == ["c"]
 
 
 # ---- refresh / logout ------------------------------------------------------
