@@ -1,8 +1,8 @@
 import type { DebtType, Role, TransactionType } from './types';
 
 export const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Mağaza sahibi',
-  staff: 'Çalışan',
+  owner: 'Dükkan sahibi',
+  staff: 'Personel',
 };
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
