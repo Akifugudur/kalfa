@@ -9,6 +9,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.db import Base, engine
 
 BASE_REVISION = "0001"

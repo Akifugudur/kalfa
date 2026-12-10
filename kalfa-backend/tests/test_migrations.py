@@ -78,3 +78,38 @@ async def test_legacy_database_with_payment_method_is_upgraded(scratch_conn):
 
     assert await _version(scratch_conn) == head_revision()
     assert await scratch_conn.run_sync(_diff) == []
+
+
+async def test_migrate_command_adopts_a_legacy_database():
+    """``python -m app.migrate`` runs without the app imported (as in the
+    container), so it must still recognise a create_all() database."""
+    import os
+    import subprocess
+    import sys
+
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    db_name = "kalfa_legacy_cli"
+    url = make_url(os.environ["DATABASE_URL"])
+    admin = create_async_engine(url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f"DROP DATABASE IF EXISTS {db_name}"))
+        await conn.execute(text(f"CREATE DATABASE {db_name}"))
+    legacy_url = url.set(database=db_name)
+    legacy = create_async_engine(legacy_url)
+    try:
+        async with legacy.begin() as conn:
+            await conn.run_sync(_create_legacy_tables)
+        env = {**os.environ, "DATABASE_URL": legacy_url.render_as_string(hide_password=False)}
+        result = subprocess.run(
+            [sys.executable, "-m", "app.migrate"], env=env, capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stderr[-2000:]
+        async with legacy.connect() as conn:
+            assert await _version(conn) == head_revision()
+    finally:
+        await legacy.dispose()
+        async with admin.connect() as conn:
+            await conn.execute(text(f"DROP DATABASE IF EXISTS {db_name}"))
+        await admin.dispose()
