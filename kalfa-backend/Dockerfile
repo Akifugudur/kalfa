@@ -18,5 +18,6 @@ USER kalfa
 
 EXPOSE 8000
 
-# Apply migrations, then start the API.
-CMD ["sh", "-c", "python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Apply migrations, then start the API. exec makes uvicorn PID 1 so it gets
+# SIGTERM and shuts down gracefully.
+CMD ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

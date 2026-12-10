@@ -31,12 +31,17 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change_me_in_production}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       TIMEZONE: ${TIMEZONE:-Europe/Istanbul}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      # Empty means no token is needed to create the first owner.
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
     ports:
       - "8000:8000"
     volumes:
       - ./app:/app/app
       - ./migrations:/app/migrations
-    command: sh -c "python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
 volumes:
   postgres_data:
