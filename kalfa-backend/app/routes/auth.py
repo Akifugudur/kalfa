@@ -1,8 +1,10 @@
+import hmac
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
 from app.models.user import User, UserRole
@@ -23,6 +25,7 @@ router = APIRouter()
 INVALID_CREDENTIALS = "Kullanıcı adı veya şifre hatalı"
 TOO_MANY_ATTEMPTS = "Çok fazla deneme. 15 dakika sonra tekrar deneyin."
 SETUP_DONE = "Kurulum zaten tamamlanmış"
+BAD_SETUP_TOKEN = "Kurulum anahtarı hatalı"
 INVALID_REFRESH = "Oturumun süresi doldu, lütfen tekrar giriş yapın"
 
 
@@ -36,12 +39,24 @@ def _invalid_refresh() -> HTTPException:
 
 @router.get("/status", response_model=AuthStatus)
 async def auth_status(db: AsyncSession = Depends(get_db)):
-    return AuthStatus(setup_required=not await auth_service.any_user_exists(db))
+    return AuthStatus(
+        setup_required=not await auth_service.any_user_exists(db),
+        setup_token_required=bool(settings.SETUP_TOKEN),
+    )
+
+
+def _setup_token_ok(given: str | None) -> bool:
+    expected = settings.SETUP_TOKEN
+    if not expected:
+        return True
+    return hmac.compare_digest((given or "").encode("utf-8"), expected.encode("utf-8"))
 
 
 @router.post("/setup", response_model=TokenResponse)
 async def setup(data: SetupRequest, db: AsyncSession = Depends(get_db)):
     """İlk kullanıcıyı (mağaza sahibi) oluşturur; yalnızca hiç kullanıcı yokken."""
+    if not _setup_token_ok(data.setup_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=BAD_SETUP_TOKEN)
     # The lock is held until the request's transaction ends, so two concurrent
     # setup calls cannot both see an empty users table.
     await auth_service.lock_users(db)

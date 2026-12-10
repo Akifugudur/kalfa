@@ -62,9 +62,11 @@ class TokenResponse(BaseModel):
 
 class AuthStatus(BaseModel):
     setup_required: bool
+    # True when POST /auth/setup needs the server's SETUP_TOKEN.
+    setup_token_required: bool = False
 
 
-class SetupRequest(BaseModel):
+class _NewUserFields(BaseModel):
     username: str
     full_name: str = Field(..., min_length=1, max_length=200)
     password: str = Field(..., min_length=PASSWORD_MIN)
@@ -85,6 +87,11 @@ class SetupRequest(BaseModel):
         return _valid_full_name(v)
 
 
+class SetupRequest(_NewUserFields):
+    # Only checked when the server has a SETUP_TOKEN configured.
+    setup_token: str | None = Field(None, max_length=200)
+
+
 class LoginRequest(BaseModel):
     # Not validated against the username rules: a malformed name simply fails
     # with the same 401 as any other wrong username.
@@ -96,7 +103,7 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(..., max_length=200)
 
 
-class UserCreate(SetupRequest):
+class UserCreate(_NewUserFields):
     role: Role
 
 

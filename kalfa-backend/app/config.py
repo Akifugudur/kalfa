@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "*"
     # bcrypt work factor; tests lower it to keep the suite fast.
     BCRYPT_ROUNDS: int = 12
+    # When set, creating the first owner (POST /auth/setup) requires this
+    # value. Leave empty on a LAN/local install; set it on a public deploy so
+    # a stranger cannot claim the shop before its owner does.
+    SETUP_TOKEN: str = ""
 
     @field_validator("DATABASE_URL")
     @classmethod

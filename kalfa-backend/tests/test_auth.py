@@ -5,7 +5,7 @@ import jwt
 import pytest
 from sqlalchemy import update
 
-from app.config import InsecureSettingsError, Settings, check_settings
+from app.config import InsecureSettingsError, Settings, check_settings, settings
 from app.db import AsyncSessionLocal
 from app.models.user import RefreshToken
 from app.security import ALGORITHM, create_access_token
@@ -41,7 +41,10 @@ class FakeClock:
 
 
 async def test_setup_creates_first_owner_once(anon_client):
-    assert (await anon_client.get("/auth/status")).json() == {"setup_required": True}
+    assert (await anon_client.get("/auth/status")).json() == {
+        "setup_required": True,
+        "setup_token_required": False,
+    }
 
     res = await anon_client.post("/auth/setup", json=SETUP_BODY)
     assert res.status_code == 200, res.text
@@ -57,9 +60,44 @@ async def test_setup_creates_first_owner_once(anon_client):
     assert me.status_code == 200
     assert me.json()["id"] == body["user"]["id"]
 
-    assert (await anon_client.get("/auth/status")).json() == {"setup_required": False}
+    assert (await anon_client.get("/auth/status")).json() == {
+        "setup_required": False,
+        "setup_token_required": False,
+    }
     again = await anon_client.post("/auth/setup", json=SETUP_BODY | {"username": "baska"})
     assert again.status_code == 409
+
+
+@pytest.fixture
+def setup_token(monkeypatch):
+    monkeypatch.setattr(settings, "SETUP_TOKEN", "kurulum-anahtari-123")
+    return "kurulum-anahtari-123"
+
+
+async def test_status_reports_when_a_setup_token_is_required(anon_client, setup_token):
+    body = (await anon_client.get("/auth/status")).json()
+    assert body == {"setup_required": True, "setup_token_required": True}
+
+
+@pytest.mark.parametrize("token", [None, "", "yanlis-anahtar", "kurulum-anahtari-12"])
+async def test_setup_rejects_a_missing_or_wrong_setup_token(anon_client, setup_token, token):
+    body = SETUP_BODY if token is None else SETUP_BODY | {"setup_token": token}
+    res = await anon_client.post("/auth/setup", json=body)
+    assert res.status_code == 403
+    assert res.json() == {"detail": "Kurulum anahtarı hatalı"}
+    assert (await anon_client.get("/auth/status")).json()["setup_required"] is True
+
+
+async def test_setup_accepts_the_correct_setup_token(anon_client, setup_token):
+    res = await anon_client.post("/auth/setup", json=SETUP_BODY | {"setup_token": setup_token})
+    assert res.status_code == 200, res.text
+    assert res.json()["user"]["role"] == "owner"
+
+
+async def test_setup_ignores_the_token_field_when_none_is_configured(anon_client):
+    assert settings.SETUP_TOKEN == ""
+    res = await anon_client.post("/auth/setup", json=SETUP_BODY | {"setup_token": "her-neyse"})
+    assert res.status_code == 200, res.text
 
 
 async def test_concurrent_setup_creates_a_single_owner(anon_client):

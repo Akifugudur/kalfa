@@ -19,6 +19,9 @@ services:
           property: connectionString
       - key: SECRET_KEY
         generateValue: true
+      # Needed to create the first owner; read it under kalfa-api -> Environment.
+      - key: SETUP_TOKEN
+        generateValue: true
       - key: ENVIRONMENT
         value: production
       # Adjust to the real address of the web panel if Render assigns a different one.
