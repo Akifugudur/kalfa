@@ -22,6 +22,11 @@ kalfa-mobile/.metro-health-check*
 kalfa-mobile/android/
 kalfa-mobile/ios/
 
+# ─── Web panel ──────────────────────────────────────
+kalfa-web/node_modules/
+kalfa-web/dist/
+kalfa-web/*.tsbuildinfo
+
 # ─── Expo builds ────────────────────────────────────
 *.ipa
 *.apk

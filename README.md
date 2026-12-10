@@ -21,6 +21,7 @@ A React Native (Expo) app talks to a FastAPI + PostgreSQL backend that runs on a
 - **Analytics** – net profit per month, top-selling products, expense breakdown and low-stock list; earlier months can be browsed.
 - **Invoices** – a sale can be turned into a PDF invoice and shared from the phone.
 - **Onboarding** – first start asks for the shop details and monthly fixed costs and creates payment reminders for them.
+- **Web admin panel** – a desktop panel for the owner: monthly dashboard, products, transactions, debts and user management. Staff accounts see products, transactions and debts only.
 
 ## Architecture
 
@@ -29,6 +30,10 @@ A React Native (Expo) app talks to a FastAPI + PostgreSQL backend that runs on a
 │ kalfa-mobile         │ ─────────────▶ │ kalfa-backend       │ ─────▶ │ PostgreSQL 16│
 │ React Native + Expo  │   shop Wi-Fi   │ FastAPI (async)     │ asyncpg│              │
 └──────────────────────┘                └─────────────────────┘        └──────────────┘
+┌──────────────────────┐   HTTP/JSON              ▲
+│ kalfa-web            │ ─────────────────────────┘
+│ React + Vite (admin) │
+└──────────────────────┘
 ```
 
 **Backend** (`kalfa-backend/`): routes → services → SQLAlchemy models, Pydantic v2 schemas for every request and response.
@@ -46,6 +51,7 @@ A React Native (Expo) app talks to a FastAPI + PostgreSQL backend that runs on a
 | | |
 |---|---|
 | Mobile | React Native 0.74, Expo SDK 51, TypeScript, React Navigation, Axios, expo-print |
+| Web panel | React 18, TypeScript, Vite, React Router, Axios, Vitest + Testing Library |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async), asyncpg, Pydantic v2 |
 | Database | PostgreSQL 16 |
 | Tooling | Docker Compose, pytest + httpx, Ruff |
@@ -93,6 +99,21 @@ The app finds the API automatically in the browser and in the Android emulator. 
 EXPO_PUBLIC_API_URL=http://192.168.1.42:8000/api npx expo start
 ```
 
+### Web admin panel
+
+Requires Node.js 20+.
+
+```bash
+cd kalfa-web
+npm install
+VITE_API_URL=http://localhost:8000/api npm run dev   # http://localhost:5173
+```
+
+`VITE_API_URL` defaults to `http://localhost:8000/api` (see `kalfa-web/.env.example`); it is read at build time, so set it before `npm run build` too.
+The browser calls the API from the panel's origin, so the backend must allow it through CORS: the default `CORS_ORIGINS=*` allows every origin, including the Vite dev server. When you restrict it, list the panel's address, e.g. `CORS_ORIGINS=http://localhost:5173,https://panel.example.com`.
+
+Sign in with an account created in the app (or create the first owner account on the panel's setup screen). The access token is kept in memory only and the refresh token in `localStorage`; an expired access token is renewed automatically.
+
 ## Tests
 
 The backend tests run against a real PostgreSQL database, because row locking and numeric types behave differently on SQLite.
@@ -105,6 +126,13 @@ TEST_DATABASE_URL=postgresql+asyncpg://postgres:test@localhost:55432/postgres py
 ```
 
 They cover sales and stock (including 20 parallel sales on 5 items in stock), credit sales, debt payments and edits, product paging and local business dates.
+
+The web panel has its own unit tests (token refresh, route guards, Turkish number and date formatting):
+
+```bash
+cd kalfa-web
+npm test
+```
 
 ## Project structure
 
@@ -130,6 +158,12 @@ kalfa/
 │       ├── components/        shared UI pieces
 │       ├── hooks/             data fetching and paging
 │       └── theme/colors.ts    design tokens
+├── kalfa-web/
+│   └── src/
+│       ├── api/               API client with token refresh
+│       ├── auth/              session storage and auth context
+│       ├── pages/             Login, Dashboard, Products, Transactions, Debts, Users
+│       └── styles.css         Kalfa palette as CSS variables
 └── seed_products.py           demo data loader
 ```
 
