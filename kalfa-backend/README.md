@@ -29,6 +29,12 @@ uvicorn app.main:app --reload
 | `DB_PORT` | `5432` | host port for PostgreSQL (bound to localhost only) |
 | `TIMEZONE` | `Europe/Istanbul` | time zone for business dates |
 | `ENVIRONMENT` | `development` | `development` logs SQL |
+| `SECRET_KEY` | `change_me_in_production` | signs access tokens; must be a random value of 32+ characters when `ENVIRONMENT=production` |
+| `ACCESS_TOKEN_MINUTES` | `15` | access token lifetime |
+| `REFRESH_TOKEN_DAYS` | `30` | refresh token lifetime |
+| `CORS_ORIGINS` | `*` | allowed browser origins, comma-separated, or `*` |
+| `BCRYPT_ROUNDS` | `12` | bcrypt work factor (4-31) |
+| `SETUP_TOKEN` | empty | when set, `POST /api/auth/setup` requires it as `setup_token`; empty means no token is needed |
 
 ## Endpoints
 

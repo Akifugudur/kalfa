@@ -54,12 +54,13 @@ A React Native (Expo) app talks to a FastAPI + PostgreSQL backend that runs on a
 - Sign-in with a username and password returns a short-lived **access token** (`ACCESS_TOKEN_MINUTES`, default 15) and a long-lived **refresh token** (`REFRESH_TOKEN_DAYS`, default 30). Clients send the access token as a bearer token and use the refresh token to get a new pair; refresh tokens are stored hashed and can be revoked.
 - Passwords are hashed with bcrypt.
 - **First owner:** while no user exists, the app (first start) or the web panel's setup screen creates the owner account. After that, only an owner can add users.
-- Repeated failed sign-ins from the same client are throttled, so passwords cannot be guessed at speed.
+- **Setup token:** if the API has `SETUP_TOKEN` set, creating the first owner also requires that value, so a stranger cannot claim a freshly deployed server. The setup screens ask for it only when the server requires one; leave it unset on a LAN install.
+- Failed sign-ins are throttled per username (5 failures in 15 minutes), so passwords cannot be guessed at speed. While a username is blocked, new sign-ins for it are refused, even with the right password, until the window passes; sessions already signed in keep working.
 
 | Role | Can do |
 |---|---|
-| `owner` | everything: analytics and dashboard, shop settings, employees, reminders, users, product edits and deletion, expenses, debt edits |
-| `staff` | day-to-day work: list and add products, record sales, collections and other income, pay debts; no analytics, shop settings, expenses, edits or deletions, or user management |
+| `owner` | everything: the monthly analytics dashboard, shop settings, employees, reminder management, users, product edits and deletion, expenses, debt edits and deletion |
+| `staff` | day-to-day work: list and add products, add stock, record sales, collections and other income, create and pay debts, see the home summary (`/analytics/home`); no analytics dashboard, shop settings, expenses, edits or deletions, or user management |
 
 ## Tech stack
 
@@ -118,6 +119,8 @@ On first start the app asks you to create the owner account; after that it shows
 EXPO_PUBLIC_API_URL=http://192.168.1.42:8000/api npx expo start
 ```
 
+Release builds must also set `EXPO_PUBLIC_API_URL` to the deployed API (it is read at build time). Without it they fall back to `https://kalfa-api.onrender.com/api`, the placeholder address from `render.yaml`.
+
 ### Web admin panel
 
 Requires Node.js 20+.
@@ -138,9 +141,9 @@ Sign in with an account created in the app (or create the first owner account on
 `render.yaml` is a [Render](https://render.com) blueprint with three resources: a PostgreSQL database (`kalfa-db`), the API as a Docker web service (`kalfa-api`, built from `kalfa-backend/`) and the web panel as a static site (`kalfa-web`).
 
 1. Push the repository to GitHub, then in Render choose **New → Blueprint** and select it.
-2. Render creates the database, generates `SECRET_KEY` and sets `ENVIRONMENT=production`. The container applies migrations on start and listens on the `PORT` Render provides; `/health` is the health check.
+2. Render creates the database, generates `SECRET_KEY` and `SETUP_TOKEN`, and sets `ENVIRONMENT=production`. The container applies migrations on start and listens on the `PORT` Render provides; `/health` is the health check.
 3. `CORS_ORIGINS` (API) and `VITE_API_URL` (web panel) are set to the placeholders `https://kalfa-web.onrender.com` and `https://kalfa-api.onrender.com/api`. If Render gives your services different addresses, change both in the dashboard and redeploy the panel, since `VITE_API_URL` is read at build time.
-4. Open the panel and create the owner account on the setup screen. Point the mobile app at the API with `EXPO_PUBLIC_API_URL`.
+4. Right after the first deploy, create the owner account: open the panel's setup screen and enter the **setup token**, found in the Render dashboard under **kalfa-api → Environment → `SETUP_TOKEN`**. Until an owner exists, anyone who has the token can claim the server, so do this straight away and keep the token private. Point the mobile app at the API with `EXPO_PUBLIC_API_URL`.
 
 The free database plan expires after a limited time and the free web service sleeps when idle; use paid plans for a real shop.
 
