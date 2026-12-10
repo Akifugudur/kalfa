@@ -1,5 +1,5 @@
 import { apiClient, refreshSession } from './client';
-import { clearTokens, getRefreshToken, storeTokens } from '../auth/session';
+import { clearTokens, getAccessToken, getRefreshToken, storeTokens } from '../auth/session';
 import type {
   AuthStatus,
   AuthUser,
@@ -7,6 +7,18 @@ import type {
   SetupPayload,
   TokenResponse,
 } from '../types/api';
+
+/** Returns the status so a 401 (expired access token) can be handled. */
+async function postLogout(): Promise<number> {
+  const token = await getRefreshToken();
+  if (!token) return 204;
+  const res = await apiClient.post(
+    '/auth/logout',
+    { refresh_token: token },
+    { validateStatus: (s) => s === 204 || s === 401 }
+  );
+  return res.status;
+}
 
 export const authApi = {
   status: async () => {
@@ -30,11 +42,18 @@ export const authApi = {
 
   /** Revokes the refresh token on the server (best effort) and forgets it. */
   logout: async (): Promise<void> => {
-    const token = await getRefreshToken();
     try {
-      if (token) await apiClient.post('/auth/logout', { refresh_token: token });
+      if (await getRefreshToken()) {
+        // /auth/logout needs a valid access token, and auth endpoints are
+        // not refreshed automatically: renew it here, at most once.
+        if (!getAccessToken()) await refreshSession();
+        if ((await postLogout()) === 401) {
+          await refreshSession();
+          await postLogout();
+        }
+      }
     } catch {
-      // Offline or the access token already expired: the local session is
+      // Offline or the session is already invalid: the local session is
       // cleared anyway and the refresh token expires on its own.
     } finally {
       await clearTokens();

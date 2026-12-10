@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { AuthUser, TokenResponse } from '../types/api';
 import { deleteRefreshToken, loadRefreshToken, saveRefreshToken } from './storage';
 
@@ -16,7 +17,10 @@ export function getAccessToken(): string | null {
 }
 
 export async function getRefreshToken(): Promise<string | null> {
-  if (!refreshTokenLoaded) {
+  // On web, other tabs share localStorage and may have rotated the token
+  // since we last read it. Presenting the old, revoked token would make the
+  // server end every session of the user, so always read the current one.
+  if (Platform.OS === 'web' || !refreshTokenLoaded) {
     refreshToken = await loadRefreshToken();
     refreshTokenLoaded = true;
   }
