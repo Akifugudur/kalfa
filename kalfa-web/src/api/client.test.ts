@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AxiosAdapter } from 'axios';
-import { ApiError, SessionExpiredError, apiClient, refreshClient } from './client';
+import { ApiError, REFRESH_LOCK, SessionExpiredError, apiClient, refreshClient } from './client';
 import { authApi } from './auth';
 import {
   REFRESH_TOKEN_KEY,
@@ -178,6 +178,46 @@ describe('refresh on 401', () => {
     unsubscribe();
     expect(expired).not.toHaveBeenCalled();
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('r1');
+  });
+});
+
+describe('refresh across tabs (Web Locks)', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  it('refreshes inside the shared lock and presents the token stored when the lock is granted', async () => {
+    storeTokens(tokens('old', 'r1'));
+    const granted = deferred<void>();
+    const lockNames: string[] = [];
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        // Another tab holds the lock until `granted` resolves.
+        request: async <T,>(name: string, cb: () => Promise<T>) => {
+          lockNames.push(name);
+          await granted.promise;
+          return cb();
+        },
+      },
+    });
+    useServer(acceptOnly('new'), (config) =>
+      bodyOf(config).refresh_token === 'r-other-tab'
+        ? { status: 200, data: tokens('new', 'r3') }
+        : { status: 401, data: { detail: 'Oturumun süresi doldu, lütfen tekrar giriş yapın' } },
+    );
+
+    const pending = apiClient.get('/products/');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lockNames).toEqual([REFRESH_LOCK]);
+    expect(refreshBodies).toEqual([]); // nothing sent while waiting for the lock
+    // The other tab rotates the token, then releases the lock.
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'r-other-tab');
+    granted.resolve();
+
+    expect((await pending).status).toBe(200);
+    expect(refreshBodies).toEqual(['r-other-tab']);
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('r3');
   });
 });
 

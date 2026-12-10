@@ -15,7 +15,8 @@ import type { AuthUser, TokenResponse } from '../types/api';
 // 2. Web: sayfanın açıldığı makinenin 8000 portu. Dükkândaki sunucuya
 //    telefondan http://<sunucu-ip>:8081 ile girilince API de oraya gider.
 // 3. Android emülatör (geliştirme): 10.0.2.2
-// 4. Production
+// 4. Release build without EXPO_PUBLIC_API_URL: the placeholder address of
+//    the Render blueprint (render.yaml). Release builds should set the env var.
 function resolveBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv) return fromEnv;
@@ -24,7 +25,7 @@ function resolveBaseUrl(): string {
     return `http://${window.location.hostname}:8000/api`;
   }
 
-  return __DEV__ ? 'http://10.0.2.2:8000/api' : 'https://api.kalfa.app/api';
+  return __DEV__ ? 'http://10.0.2.2:8000/api' : 'https://kalfa-api.onrender.com/api';
 }
 
 const BASE_URL = resolveBaseUrl();
@@ -97,6 +98,19 @@ async function doRefresh(): Promise<AuthUser> {
   }
 }
 
+type LockManager = { request<T>(name: string, cb: () => Promise<T>): Promise<T> };
+
+// In the browser, several tabs share one stored refresh token. A Web Lock
+// serialises their refreshes; doRefresh reads the token inside the lock, so a
+// tab never presents a token that another tab has already rotated away.
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks =
+    Platform.OS === 'web' && typeof navigator !== 'undefined'
+      ? (navigator as unknown as { locks?: LockManager }).locks
+      : undefined;
+  return locks ? locks.request('kalfa-refresh', fn) : fn();
+}
+
 /**
  * Exchanges the stored refresh token for a new token pair. Concurrent callers
  * share one request: refresh tokens are single-use, and presenting a rotated
@@ -104,7 +118,7 @@ async function doRefresh(): Promise<AuthUser> {
  */
 export function refreshSession(): Promise<AuthUser> {
   if (!refreshInFlight) {
-    refreshInFlight = doRefresh().finally(() => {
+    refreshInFlight = withRefreshLock(doRefresh).finally(() => {
       refreshInFlight = null;
     });
   }

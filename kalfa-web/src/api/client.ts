@@ -91,6 +91,25 @@ async function doRefresh(): Promise<AuthUser> {
   }
 }
 
+type LockManager = { request<T>(name: string, cb: () => Promise<T>): Promise<T> };
+
+export const REFRESH_LOCK = 'kalfa-refresh';
+
+/**
+ * Runs fn while holding a Web Lock shared by every tab of the panel, so two
+ * tabs never refresh at once. doRefresh reads the refresh token only after the
+ * lock is granted: if another tab rotated it meanwhile, this tab presents the
+ * new (valid) token, never one it read before waiting. Without Web Locks the
+ * refresh runs unlocked, as before.
+ */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks =
+    typeof navigator !== 'undefined'
+      ? (navigator as unknown as { locks?: LockManager }).locks
+      : undefined;
+  return locks ? locks.request(REFRESH_LOCK, fn) : fn();
+}
+
 /**
  * Exchanges the stored refresh token for a new token pair. Concurrent callers
  * share one request: refresh tokens are single-use, and presenting a rotated
@@ -98,7 +117,7 @@ async function doRefresh(): Promise<AuthUser> {
  */
 export function refreshSession(): Promise<AuthUser> {
   if (!refreshInFlight) {
-    refreshInFlight = doRefresh().finally(() => {
+    refreshInFlight = withRefreshLock(doRefresh).finally(() => {
       refreshInFlight = null;
     });
   }
