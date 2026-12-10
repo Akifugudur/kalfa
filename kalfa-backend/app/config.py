@@ -1,3 +1,6 @@
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_SECRET_KEY = "change_me_in_production"
@@ -7,6 +10,34 @@ _PLACEHOLDER_SECRET_KEYS = {
     "change_me_in_production_use_a_long_random_string",
 }
 MIN_SECRET_KEY_LENGTH = 32
+
+
+_SSLMODE_TO_ASYNCPG = {"require": "require", "verify-ca": "verify-ca", "verify-full": "verify-full"}
+
+
+def normalize_database_url(url: str) -> str:
+    """Return a SQLAlchemy asyncpg URL from a plain PostgreSQL URL.
+
+    Hosting platforms hand out ``postgres://`` or ``postgresql://`` URLs. The
+    scheme becomes ``postgresql+asyncpg://``. asyncpg rejects the libpq
+    ``sslmode`` query parameter, so it is translated to ``ssl`` (or dropped
+    for modes that do not require encryption).
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix):]
+            break
+    parts = urlsplit(url)
+    if parts.scheme != "postgresql+asyncpg" or "sslmode" not in parts.query:
+        return url
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            if value in _SSLMODE_TO_ASYNCPG:
+                query.append(("ssl", _SSLMODE_TO_ASYNCPG[value]))
+        else:
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 class Settings(BaseSettings):
@@ -28,6 +59,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "*"
     # bcrypt work factor; tests lower it to keep the suite fast.
     BCRYPT_ROUNDS: int = 12
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _normalize_database_url(cls, v: str) -> str:
+        return normalize_database_url(v)
 
     @property
     def is_dev(self) -> bool:
