@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 
 function BrandHeader({ subtitle }: { subtitle: string }) {
@@ -16,7 +17,7 @@ function BrandHeader({ subtitle }: { subtitle: string }) {
   );
 }
 
-function LoginForm() {
+function LoginForm({ notice }: { notice?: string | null }) {
   const { login } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -42,6 +43,11 @@ function LoginForm() {
   return (
     <form className="card auth-card" onSubmit={submit} noValidate>
       <BrandHeader subtitle="Yönetim paneline giriş yapın" />
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
       <label className="field">
         <span>Kullanıcı adı</span>
         <input
@@ -72,8 +78,9 @@ function LoginForm() {
   );
 }
 
-function SetupForm() {
-  const { setup } = useAuth();
+function SetupForm({ onAlreadyDone }: { onAlreadyDone: (message: string) => void }) {
+  const { setup, setupTokenRequired } = useAuth();
+  const [setupToken, setSetupToken] = useState('');
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -83,7 +90,7 @@ function SetupForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !username.trim() || !password) {
+    if ((setupTokenRequired && !setupToken.trim()) || !fullName.trim() || !username.trim() || !password) {
       setError('Tüm alanları doldurun');
       return;
     }
@@ -98,8 +105,18 @@ function SetupForm() {
     setBusy(true);
     setError(null);
     try {
-      await setup({ full_name: fullName.trim(), username: username.trim(), password });
+      await setup({
+        full_name: fullName.trim(),
+        username: username.trim(),
+        password,
+        ...(setupTokenRequired ? { setup_token: setupToken.trim() } : {}),
+      });
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Someone finished the setup meanwhile: sign in instead.
+        onAlreadyDone(`${err.message}. Giriş yapabilirsiniz.`);
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Kurulum tamamlanamadı');
       setBusy(false);
     }
@@ -107,10 +124,22 @@ function SetupForm() {
 
   return (
     <form className="card auth-card" onSubmit={submit} noValidate>
-      <BrandHeader subtitle="İlk kurulum: mağaza sahibi hesabını oluşturun" />
+      <BrandHeader subtitle="İlk kurulum: dükkan sahibi hesabını oluşturun" />
+      {setupTokenRequired && (
+        <label className="field">
+          <span>Kurulum anahtarı</span>
+          <input
+            type="password"
+            autoFocus
+            autoComplete="off"
+            value={setupToken}
+            onChange={(e) => setSetupToken(e.target.value)}
+          />
+        </label>
+      )}
       <label className="field">
         <span>Ad soyad</span>
-        <input autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <input autoFocus={!setupTokenRequired} value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </label>
       <label className="field">
         <span>Kullanıcı adı</span>
@@ -152,5 +181,15 @@ function SetupForm() {
 
 export default function LoginPage() {
   const { setupRequired } = useAuth();
-  return <div className="auth-page">{setupRequired ? <SetupForm /> : <LoginForm />}</div>;
+  // Set when the setup turned out to be done already (409).
+  const [setupDoneNotice, setSetupDoneNotice] = useState<string | null>(null);
+  return (
+    <div className="auth-page">
+      {setupRequired && setupDoneNotice === null ? (
+        <SetupForm onAlreadyDone={setSetupDoneNotice} />
+      ) : (
+        <LoginForm notice={setupDoneNotice} />
+      )}
+    </div>
+  );
 }

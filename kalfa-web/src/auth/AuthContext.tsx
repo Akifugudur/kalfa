@@ -19,6 +19,8 @@ export interface AuthContextValue {
   user: AuthUser | null;
   /** No user exists yet: the login page shows the first-owner setup form. */
   setupRequired: boolean;
+  /** The setup form must ask for the server's setup token. */
+  setupTokenRequired: boolean;
   login: (data: LoginPayload) => Promise<void>;
   setup: (data: SetupPayload) => Promise<void>;
   logout: () => Promise<void>;
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [setupTokenRequired, setSetupTokenRequired] = useState(false);
 
   const bootstrap = useCallback(async () => {
     setStatus('loading');
@@ -56,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const res = await authApi.status();
       setSetupRequired(res.setup_required);
+      setSetupTokenRequired(!!res.setup_token_required);
       setUser(null);
       setStatus('ready');
     } catch (e) {
@@ -110,12 +114,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       user,
       setupRequired,
+      setupTokenRequired,
       login,
       setup,
       logout,
       retry: () => void bootstrap(),
     }),
-    [status, error, user, setupRequired, login, setup, logout, bootstrap],
+    [status, error, user, setupRequired, setupTokenRequired, login, setup, logout, bootstrap],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

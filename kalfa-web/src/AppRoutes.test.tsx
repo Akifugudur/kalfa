@@ -47,6 +47,7 @@ function renderAt(path: string, current: AuthUser | null) {
     error: null,
     user: current,
     setupRequired: false,
+    setupTokenRequired: false,
     login: vi.fn(),
     setup: vi.fn(),
     logout: vi.fn(),

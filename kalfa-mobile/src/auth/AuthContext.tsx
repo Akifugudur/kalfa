@@ -14,6 +14,8 @@ interface AuthContextValue {
   isOwner: boolean;
   /** Set when the start-up check could not reach the server. */
   startupError: string | null;
+  /** The setup screen must ask for the server's setup token. */
+  setupTokenRequired: boolean;
   retryStartup: () => void;
   login: (data: LoginPayload) => Promise<void>;
   setup: (data: SetupPayload) => Promise<void>;
@@ -28,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [startupError, setStartupError] = useState<string | null>(null);
+  const [setupTokenRequired, setSetupTokenRequired] = useState(false);
   const mounted = useRef(true);
 
   const signOutLocally = useCallback(() => {
@@ -40,7 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus('loading');
     setStartupError(null);
     try {
-      const { setup_required } = await authApi.status();
+      const { setup_required, setup_token_required } = await authApi.status();
+      if (mounted.current) setSetupTokenRequired(!!setup_token_required);
       if (setup_required) {
         // A token left from an earlier database is useless now.
         await clearTokens();
@@ -104,13 +108,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       status,
       isOwner: user?.role === 'owner',
       startupError,
+      setupTokenRequired,
       retryStartup: bootstrap,
       login,
       setup,
       logout,
       updateUser: setUser,
     }),
-    [user, status, startupError, bootstrap, login, setup, logout]
+    [user, status, startupError, setupTokenRequired, bootstrap, login, setup, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -224,6 +224,8 @@ export interface TokenResponse {
 
 export interface AuthStatus {
   setup_required: boolean;
+  /** The server needs its SETUP_TOKEN to create the first owner. */
+  setup_token_required?: boolean;
 }
 
 export interface LoginPayload {
@@ -231,13 +233,18 @@ export interface LoginPayload {
   password: string;
 }
 
-export interface SetupPayload {
+export interface NewUserFields {
   username: string;
   full_name: string;
   password: string;
 }
 
-export interface CreateUserPayload extends SetupPayload {
+export interface SetupPayload extends NewUserFields {
+  /** Only sent when the server requires a setup token. */
+  setup_token?: string;
+}
+
+export interface CreateUserPayload extends NewUserFields {
   role: UserRole;
 }
 

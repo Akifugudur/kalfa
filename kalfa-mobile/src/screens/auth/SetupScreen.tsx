@@ -9,11 +9,12 @@ import { PASSWORD_MIN, validatePassword, validateUsername } from '../../auth/val
 import { authStyles as styles } from './authStyles';
 
 export default function SetupScreen() {
-  const { setup, retryStartup } = useAuth();
+  const { setup, retryStartup, setupTokenRequired } = useAuth();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [passwordAgain, setPasswordAgain] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [failedOnServer, setFailedOnServer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -21,6 +22,7 @@ export default function SetupScreen() {
   const handleSetup = async () => {
     if (submitting) return;
     const problem =
+      (setupTokenRequired && !setupToken.trim() && 'Kurulum anahtarını girin') ||
       (!fullName.trim() && 'Adınızı girin') ||
       validateUsername(username) ||
       validatePassword(password) ||
@@ -37,6 +39,7 @@ export default function SetupScreen() {
         full_name: fullName.trim(),
         username: username.trim().toLowerCase(),
         password,
+        ...(setupTokenRequired ? { setup_token: setupToken.trim() } : {}),
       });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Hesap oluşturulamadı');
@@ -62,6 +65,17 @@ export default function SetupScreen() {
           </View>
 
           <View style={styles.form}>
+            {setupTokenRequired && (
+              <FormField
+                label="KURULUM ANAHTARI"
+                value={setupToken}
+                onChangeText={setSetupToken}
+                placeholder="Sunucu yöneticisinden alın"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            )}
             <FormField
               label="AD SOYAD"
               value={fullName}
