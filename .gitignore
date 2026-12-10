@@ -18,6 +18,7 @@ build/
 kalfa-mobile/node_modules/
 kalfa-mobile/.expo/
 kalfa-mobile/dist/
+kalfa-mobile/dist-check/
 kalfa-mobile/.metro-health-check*
 kalfa-mobile/android/
 kalfa-mobile/ios/

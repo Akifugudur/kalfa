@@ -138,12 +138,13 @@ Sign in with an account created in the app (or create the first owner account on
 
 ## Deployment
 
-`render.yaml` is a [Render](https://render.com) blueprint with three resources: a PostgreSQL database (`kalfa-db`), the API as a Docker web service (`kalfa-api`, built from `kalfa-backend/`) and the web panel as a static site (`kalfa-web`).
+`render.yaml` is a [Render](https://render.com) blueprint with four resources: a PostgreSQL database (`kalfa-db`), the API as a Docker web service (`kalfa-api`, built from `kalfa-backend/`), the web panel as a static site (`kalfa-web`) and the main app for phones as a second static site (`kalfa-app`, the web build of `kalfa-mobile/` made with `npx expo export --platform web`).
 
 1. Push the repository to GitHub, then in Render choose **New → Blueprint** and select it.
 2. Render creates the database, generates `SECRET_KEY` and `SETUP_TOKEN`, and sets `ENVIRONMENT=production`. The container applies migrations on start and listens on the `PORT` Render provides; `/health` is the health check.
-3. `CORS_ORIGINS` (API) and `VITE_API_URL` (web panel) are set to the placeholders `https://kalfa-web.onrender.com` and `https://kalfa-api.onrender.com/api`. If Render gives your services different addresses, change both in the dashboard and redeploy the panel, since `VITE_API_URL` is read at build time.
-4. Right after the first deploy, create the owner account: open the panel's setup screen and enter the **setup token**, found in the Render dashboard under **kalfa-api → Environment → `SETUP_TOKEN`**. Until an owner exists, anyone who has the token can claim the server, so do this straight away and keep the token private. Point the mobile app at the API with `EXPO_PUBLIC_API_URL`.
+3. `CORS_ORIGINS` (API), `VITE_API_URL` (web panel) and `EXPO_PUBLIC_API_URL` (phone app) are set to placeholders: `https://kalfa-web.onrender.com,https://kalfa-app.onrender.com` for the API, and `https://kalfa-api.onrender.com/api` for both front ends. If Render gives your services different addresses, change them in the dashboard and redeploy `kalfa-web` and `kalfa-app`, since both API addresses are read at build time.
+4. Right after the first deploy, create the owner account: open the panel's setup screen and enter the **setup token**, found in the Render dashboard under **kalfa-api → Environment → `SETUP_TOKEN`**. Until an owner exists, anyone who has the token can claim the server, so do this straight away and keep the token private.
+5. On each phone, open the `kalfa-app` address (e.g. `https://kalfa-app.onrender.com`) in Chrome, sign in, then choose **⋮ → Ana ekrana ekle** (Add to Home screen). Kalfa then opens from its own icon, full screen like an installed app. The name, icon and colours come from `kalfa-mobile/public/manifest.json` and the `web` section of `app.json`.
 
 The free database plan expires after a limited time and the free web service sleeps when idle; use paid plans for a real shop.
 

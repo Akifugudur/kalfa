@@ -22,6 +22,20 @@
     },
     "plugins": [
       "expo-font"
-    ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Kalfa",
+      "shortName": "Kalfa",
+      "lang": "tr",
+      "description": "Küçük dükkânlar için ön muhasebe",
+      "themeColor": "#1C1E23",
+      "backgroundColor": "#F6F5F2",
+      "display": "standalone",
+      "orientation": "portrait",
+      "startUrl": "/",
+      "favicon": "./public/favicon.png"
+    }
   }
 }

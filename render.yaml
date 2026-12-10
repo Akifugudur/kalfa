@@ -24,9 +24,9 @@ services:
         generateValue: true
       - key: ENVIRONMENT
         value: production
-      # Adjust to the real address of the web panel if Render assigns a different one.
+      # Comma-separated: the web panel and the phone app. Adjust if Render assigns different addresses.
       - key: CORS_ORIGINS
-        value: https://kalfa-web.onrender.com
+        value: https://kalfa-web.onrender.com,https://kalfa-app.onrender.com
 
   - type: web
     name: kalfa-web
@@ -37,6 +37,23 @@ services:
     envVars:
       # Adjust to the real address of the API if Render assigns a different one.
       - key: VITE_API_URL
+        value: https://kalfa-api.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # The main app for phones: the Expo app's web build, opened in Chrome and
+  # added to the home screen.
+  - type: web
+    name: kalfa-app
+    runtime: static
+    rootDir: kalfa-mobile
+    buildCommand: npm ci && npx expo export --platform web --output-dir dist
+    staticPublishPath: dist
+    envVars:
+      # Adjust to the real address of the API if Render assigns a different one.
+      - key: EXPO_PUBLIC_API_URL
         value: https://kalfa-api.onrender.com/api
     routes:
       - type: rewrite
